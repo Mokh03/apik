@@ -1,0 +1,30 @@
+@"
+# Virtual envs (any depth)
+**/.venv/
+**/venv/
+
+# Python cache
+**/__pycache__/
+*.pyc
+
+# n8n runtime data (any depth)
+**/n8n_data/
+
+# Vector DB / local stores (adjust if you use another path)
+**/chroma_db/
+
+# SQLite & other local DBs
+**/*.sqlite
+**/*.db
+
+# Secrets
+**/.env
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+"@ | Out-File -Encoding utf8 .gitignore
+
+# data
+**/rag/docs/kaggle/*.csv

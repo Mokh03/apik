@@ -1,0 +1,7 @@
+### Test endpoints with VS Code REST Client (install extension "REST Client")
+GET http://localhost:5000/
+Accept: application/json
+
+### Health
+GET http://localhost:5000/health
+Accept: application/json

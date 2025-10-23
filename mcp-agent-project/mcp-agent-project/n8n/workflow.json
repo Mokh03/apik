@@ -1,0 +1,318 @@
+{
+  "name": "main agent",
+  "nodes": [
+    {
+      "parameters": {
+        "multipleMethods": true,
+        "httpMethod": [
+          "POST"
+        ],
+        "path": "main-agent",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -592,
+        -368
+      ],
+      "id": "9a46cac8-6767-402c-b390-66c705509646",
+      "name": "Webhook",
+      "webhookId": "5c5f267a-074d-442d-9e78-42999f1baa61"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{\n  JSON.stringify(\n    $json.sent === true\n      ? { message: \"Email has been sent successfully.\" }\n      : ($json.sent === false\n          ? { message: \"Email send error.\" }\n          : {\n              message:\n                $json.answer\n                || (($json.candidates?.[0]?.content?.parts || [])\n                      .map(p => p.text)\n                      .filter(Boolean)\n                      .join(\"\\n\"))\n                || \"No answer available.\"\n            }\n        )\n  )\n}}\n",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        976,
+        -368
+      ],
+      "id": "9cf87832-1497-44f6-a579-1719e87f26b5",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5000/send_email",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type ",
+              "value": "=application/json"
+            },
+            {
+              "name": "X-API-Key",
+              "value": "AIzaSyA5fu0M3zws3DZ2Nc5PG7OCp5GnPQflfHg"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "JSON",
+        "body": "={{\n  JSON.stringify((() => {\n    const args =\n      $json.candidates?.[0]?.content?.parts?.[0]?.functionCall?.args ?? {};\n\n    // Normalise and default everything\n    const to =\n      Array.isArray(args.to) ? args.to\n      : args.to ? [String(args.to)]\n      : [\"ops@local\"];\n\n    const cc  = Array.isArray(args.cc)  ? args.cc  : [];\n    const bcc = Array.isArray(args.bcc) ? args.bcc : [];\n\n    return {\n      to,\n      cc,\n      bcc,\n      subject: String(args.subject ?? \"No subject\"),\n      body_text: String(args.body_text ?? \"\"),\n      body_html: String(args.body_html ?? \"\"),\n      dry_run: Boolean(args.dry_run ?? false)\n    };\n  })())\n}}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        752,
+        -304
+      ],
+      "id": "47903d3a-9079-4e16-bc96-fe9922f4003d",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=AIzaSyAJGRndeAjE8pMOBJl42Cpdi5oXqrsfJ6Q",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n  JSON.stringify({\n    system_instruction: {\n      parts: [\n        {\n          text:\n            \"You are a helpful support analyst. Prefer the CONTEXT when present. \" +\n            \"If the user explicitly asks to send an email, call the send_email tool with reasonable arguments. \" +\n            \"Otherwise, answer concisely.\"\n        }\n      ]\n    },\n    toolConfig: { functionCallingConfig: { mode: \"AUTO\" } },\n    tools: [\n      {\n        functionDeclarations: [\n          {\n            name: \"send_email\",\n            description: \"Send an email via the MCP email server\",\n            parameters: {\n              type: \"OBJECT\",\n              properties: {\n                to: { type: \"ARRAY\", items: { type: \"STRING\" } },\n                subject: { type: \"STRING\" },\n                body_text: { type: \"STRING\" },\n                body_html: { type: \"STRING\" },\n                dry_run: { type: \"BOOLEAN\" }\n              },\n              required: [\"to\", \"subject\"]\n            }\n          }\n        ]\n      }\n    ],\n    generationConfig: {\n      temperature: 0.2,\n      topP: 0.9,\n      topK: 40,\n      maxOutputTokens: 512,\n      responseMimeType: \"text/plain\"\n    },\n    contents: [\n      {\n        role: \"user\",\n        parts: [\n          {\n            text: `CONTEXT:\\n${$json.context || \"\"}\\n\\nQUESTION:\\n${$json.question || \"\"}`\n          }\n        ]\n      }\n    ]\n  })\n}}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        80,
+        -368
+      ],
+      "id": "c0b7e1da-5540-4019-aa19-83112d249d7c",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "006c6170-dcf8-407c-9044-368705a345a1",
+              "name": "=answer",
+              "value": "={{\n  ($json.candidates?.[0]?.content?.parts || [])\n    .map(p => p.text)\n    .filter(Boolean)\n    .join('\\n')\n}}\n",
+              "type": "string"
+            },
+            {
+              "id": "112488ac-ec52-4e67-a8bb-7c60a9c48a7f",
+              "name": "=tools",
+              "value": "={{\n  [\n    {\n      functionDeclarations: [\n        {\n          name: 'send_email',\n          description: 'Send an email via the MCP email server',\n          parameters: {\n            type: 'OBJECT',\n            properties: {\n              to:        { type: 'ARRAY', items: { type: 'STRING' } },\n              subject:   { type: 'STRING' },\n              body_text: { type: 'STRING' },\n              body_html: { type: 'STRING' },\n              dry_run:   { type: 'BOOLEAN' },\n            },\n            required: ['to', 'subject'],\n          },\n        }\n      ]\n    }\n  ]\n}}\n",
+              "type": "string"
+            },
+            {
+              "id": "a1827fe8-b442-46d7-a7d1-b6887bd23ae7",
+              "name": "args_json",
+              "value": "={{\n  (() => {\n    const parts = $json.candidates?.[0]?.content?.parts || [];\n    const fc = parts.find(p => p.functionCall)?.functionCall;\n    const a  = (fc && fc.args) ? fc.args : {};\n\n    // normalize: ensure a valid \"to\" and fill defaults\n    const fallbackEmail = $json.email || 'ops@local';\n    if (!Array.isArray(a.to) || !a.to.length) a.to = [fallbackEmail];\n    if (!a.subject)   a.subject   = 'Daily Shipping Brief';\n    if (!a.body_text && !a.body_html) a.body_text = '—';\n\n    return a;\n  })()\n}}\n",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        304,
+        -368
+      ],
+      "id": "147b35ac-c40c-4e94-b4ac-870e98518958",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "url": "=http://host.docker.internal:8000/retrieve",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $node[\"Webhook\"].json.body.message || $json.question }}\n"
+            },
+            {
+              "name": "k",
+              "value": "8"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -368,
+        -368
+      ],
+      "id": "84a946b6-51d7-4649-8831-0a571d483a8a",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c04c1b06-3e67-478f-8029-04afa3a9067c",
+              "name": "context",
+              "value": "={{ ($json.results || []).join('\\n\\n---\\n\\n') }}",
+              "type": "string"
+            },
+            {
+              "id": "acd6baa1-8bf3-4e77-a8d5-830aa8855baf",
+              "name": "question",
+              "value": "={{ $node[\"Webhook\"].json.body.message || $json.query }}\n",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -144,
+        -368
+      ],
+      "id": "239b14e0-e2a3-4589-b8c0-be32cc8a391f",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.candidates?.[0]?.content?.parts?.[0]?.functionCall?.name === 'send_email' ? 0 : 1 }}\n"
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        480,
+        -384
+      ],
+      "id": "ce48b9cd-2708-48df-8928-a08f16e75b03",
+      "name": "Switch"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook": {
+      "main": [
+        []
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "e610297c-4cee-4849-a83c-f34fd27cbc67",
+  "meta": {
+    "instanceId": "fcd0af32e1414a2a57139ea4d181da63991ecefb5b5621f06bbb824dd63751f5"
+  },
+  "id": "zMoOeVcOzxfoILcx",
+  "tags": []
+}

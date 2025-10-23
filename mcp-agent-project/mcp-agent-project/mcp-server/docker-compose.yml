@@ -1,0 +1,64 @@
+version: "3.9"
+
+services:
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: mailhog
+    ports:
+      - "1025:1025"       # SMTP
+      - "8025:8025"       # Web UI
+    networks: [agentnet]
+
+  mcp-server:
+    build: .
+    container_name: mcp-server
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    environment:
+      FROM_ADDR: bot@local
+      SMTP_HOST: mailhog
+      SMTP_PORT: "1025"
+      SMTP_STARTTLS: "false"
+      MCP_EMAIL_API_KEY: "${MCP_EMAIL_API_KEY:-dev-key}"  # fallback default
+    depends_on:
+      - mailhog
+    volumes:
+      - ./:/app
+    networks: [agentnet]
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PROTOCOL=http
+      - N8N_PORT=5678
+      - GENERIC_TIMEZONE=UTC
+      - WEBHOOK_URL=http://localhost:5678/
+    volumes:
+      - ./n8n_data:/home/node/.n8n
+    depends_on:
+      - mcp-server
+      - mailhog
+    networks: [agentnet]
+    restart: unless-stopped
+
+  agent-web:
+    image: nginx:alpine
+    container_name: agent-web
+    ports:
+      - "8080:80"
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - n8n
+    networks: [agentnet]
+
+networks:
+  agentnet:
+    driver: bridge

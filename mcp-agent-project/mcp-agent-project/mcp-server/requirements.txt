@@ -1,0 +1,12 @@
+Flask==3.0.3
+google-cloud-aiplatform==1.35.0
+google-cloud-bigquery==3.11.0
+google-cloud-storage==2.10.0
+google-cloud-secret-manager==2.16.0
+google-cloud-logging==3.4.0
+google-cloud-pubsub==2.16.0
+google-cloud-translate==3.10.0                                                  
+chromadb
+flask
+openai   # (needed only if you stick to OpenAI embeddings)
+pypdf
